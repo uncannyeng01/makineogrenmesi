@@ -21,6 +21,7 @@ https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset
 ```bash
 python src/train.py      # modelleri eğitir, CV + parametre ayarı, artifacts/model.joblib ve predictions.csv
 python src/evaluate.py   # metrikler, eşik-maliyet analizi, threshold.json, test sonucu, grafikler (reports/)
+python src/analiz.py     # dağılımlar, CV sapması, parametre etkisi, confusion matrix, learning curve
 pytest -q                # testler
 streamlit run app.py     # demo
 ```
@@ -41,6 +42,7 @@ streamlit run app.py     # demo
 | `erdem_model.ipynb` | Keşifsel analiz ve ilk modeller (Colab) |
 | `src/train.py` | Eğitim hattı (defterin yerel, tekrar üretilebilir hali) |
 | `src/evaluate.py` | Metrikler, maliyet/eşik, test, permutation importance, hata analizi |
+| `src/analiz.py` | Veri dağılımları, CV sapması, parametre etkisi, confusion matrix, learning curve, bootstrap |
 | `src/infer.py` | `predict_risk(tip, hava_sic, islem_sic, devir, tork, takim_asinmasi)` |
 | `app.py` | Streamlit demosu |
 | `artifacts/` | model.joblib, predictions.csv, threshold.json, sonuç tabloları |
