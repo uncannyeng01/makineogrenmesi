@@ -1,0 +1,7 @@
+arıza tipi,test sayısı,yakalanan,recall
+TWF,10,2,0.2
+HDF,29,26,0.897
+PWF,13,12,0.923
+OSF,16,16,1.0
+RNF,0,0,
+tipi belirsiz,2,0,0.0

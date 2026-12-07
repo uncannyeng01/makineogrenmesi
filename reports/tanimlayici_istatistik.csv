@@ -1,0 +1,6 @@
+,min,mean,std,max
+Air temperature [K],295.3,300.0,2.0,304.5
+Process temperature [K],305.7,310.01,1.48,313.8
+Rotational speed [rpm],1168.0,1538.78,179.28,2886.0
+Torque [Nm],3.8,39.99,9.97,76.6
+Tool wear [min],0.0,107.95,63.65,253.0
