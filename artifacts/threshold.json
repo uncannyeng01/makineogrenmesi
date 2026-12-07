@@ -1,0 +1,5 @@
+{
+  "threshold": 0.05,
+  "model": "FINAL_HistGB",
+  "maliyet_orani": "10:1"
+}
