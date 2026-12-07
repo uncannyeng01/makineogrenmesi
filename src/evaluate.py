@@ -29,8 +29,8 @@ TAHMIN_DOSYASI = PROJE / "artifacts" / "predictions.csv"
 ESIK_DOSYASI = PROJE / "artifacts" / "threshold.json"
 GRAFIK_KLASORU = PROJE / "reports" / "figures"
 
-# Maliyet varsayımı: kaçırılan arıza (FN) 10 birim, yanlış alarm (FP) 1 birim.
-# Erdem'le birlikte kararlaştırın; 5:1 ve 20:1 de denenecek.
+# DEĞİŞTİRİLEBİLİR AYAR — maliyet varsayımı: kaçırılan arıza (FN) 10 birim, yanlış alarm (FP) 1 birim.
+# Değiştirince: python src/evaluate.py (eşik yeniden seçilir) ve python src/analiz.py
 KACIRMA_MALIYETI = 10
 YANLIS_ALARM_MALIYETI = 1
 
@@ -120,14 +120,14 @@ def maliyet_esik_grafigi(taramalar, baslik, dosya_adi):
 
 
 def oran_analizi(y_true, y_proba, oranlar=(5, 10, 20)):
-    """5:1, 10:1, 20:1 maliyet oranlarında en iyi eşik değişiyor mu?"""
+    """5:1, 10:1, 20:1 (ve seçilen) maliyet oranlarında en iyi eşik değişiyor mu?"""
     satirlar, taramalar = [], {}
-    for oran in oranlar:
-        t = esik_tara(y_true, y_proba, kacirma=oran, yanlis_alarm=1)
-        taramalar[f"{oran}:1"] = t
+    for oran in sorted(set(oranlar) | {KACIRMA_MALIYETI}):
+        t = esik_tara(y_true, y_proba, kacirma=oran, yanlis_alarm=YANLIS_ALARM_MALIYETI)
+        taramalar[f"{oran}:{YANLIS_ALARM_MALIYETI}"] = t
         b = en_iyi_esik(t)
         satirlar.append({
-            "oran (FN:FP)": f"{oran}:1", "en_iyi_esik": b["esik"], "maliyet": b["maliyet"],
+            "oran (FN:FP)": f"{oran}:{YANLIS_ALARM_MALIYETI}", "en_iyi_esik": b["esik"], "maliyet": b["maliyet"],
             "precision": round(b["precision"], 3), "recall": round(b["recall"], 3),
             "FN": b["FN"], "FP": b["FP"],
         })
@@ -198,10 +198,11 @@ def main():
     print(oran_tablo.to_string(index=False))
     maliyet_esik_grafigi(taramalar, f"Eşik-maliyet ({final_model}, validation)", "maliyet_esik.png")
     oran_tablo.to_csv(RAPOR / "maliyet_tablosu.csv", index=False)
-    esik = float(oran_tablo[oran_tablo["oran (FN:FP)"] == f"{KACIRMA_MALIYETI}:1"].iloc[0]["en_iyi_esik"])
+    oran_adi = f"{KACIRMA_MALIYETI}:{YANLIS_ALARM_MALIYETI}"
+    esik = float(oran_tablo[oran_tablo["oran (FN:FP)"] == oran_adi].iloc[0]["en_iyi_esik"])
     ESIK_DOSYASI.write_text(json.dumps({"threshold": esik, "model": final_model,
-                                        "maliyet_orani": f"{KACIRMA_MALIYETI}:1"}, indent=2))
-    print(f"Seçilen eşik ({KACIRMA_MALIYETI}:1): {esik:.2f}  -> {ESIK_DOSYASI.name}")
+                                        "maliyet_orani": oran_adi}, indent=2))
+    print(f"Seçilen eşik ({oran_adi}): {esik:.2f}  -> {ESIK_DOSYASI.name}")
 
     # (c) TEST: tek seferlik final sınav. Hepsi aynı test setinde; Dummy de baseline olarak eklenir.
     satirlar = [{"model": "Dummy (hep 'arıza yok')", "eşik": 0.5,
@@ -211,7 +212,7 @@ def main():
     gt = test[test["model"] == final_model]
     satirlar.append({"model": f"{final_model} (seçilen eşik)", "eşik": esik, **metrikler(gt["y_true"], gt["y_proba"], esik)})
     test_tablo = pd.DataFrame(satirlar).drop(columns=["esik"])
-    test_tablo["maliyet (10:1)"] = 10 * test_tablo["FN"] + 1 * test_tablo["FP"]
+    test_tablo[f"maliyet ({oran_adi})"] = KACIRMA_MALIYETI * test_tablo["FN"] + YANLIS_ALARM_MALIYETI * test_tablo["FP"]
     test_tablo.round(3).to_csv(RAPOR / "test_karsilastirma.csv", index=False)
     print("\n=== TEST SETİ (final, tek sefer) ===")
     print(test_tablo.round(3).to_string(index=False))

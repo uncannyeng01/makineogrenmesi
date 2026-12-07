@@ -39,12 +39,12 @@ from sklearn.model_selection import (RandomizedSearchCV, StratifiedKFold, cross_
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from train import NUM, SEED, make, split_data  # noqa: E402
+from train import ARAMA_DENEME, ARAMA_UZAYI, CV_KAT, NUM, SEED, make, split_data  # noqa: E402
 
 FIG = ROOT / "reports" / "figures"
 REP = ROOT / "reports"
 TIPLER = ["TWF", "HDF", "PWF", "OSF", "RNF"]
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+cv = StratifiedKFold(n_splits=CV_KAT, shuffle=True, random_state=SEED)   # train.py ile aynı katlar
 
 
 def kaydet(fig, ad):
@@ -104,13 +104,13 @@ def cv_ve_ilerleme(X_dev, y_dev, final_pipe):
     ax.boxplot(list(skorlar.values()), tick_labels=list(skorlar.keys()), showmeans=True)
     for i, s in enumerate(skorlar.values(), 1):
         ax.scatter(np.full(len(s), i) + np.random.RandomState(0).uniform(-.08, .08, len(s)), s, s=14, c="k", zorder=3)
-    ax.set_ylabel("PR-AUC (5 katlı CV)")
-    ax.set_title("Modellerin 5 katlı CV başarımı ve sapması")
+    ax.set_ylabel(f"PR-AUC ({CV_KAT} katlı CV)")
+    ax.set_title(f"Modellerin {CV_KAT} katlı CV başarımı ve sapması")
     kaydet(fig, "cv_sapma.png")
     tablo = pd.DataFrame({ad: {"PR-AUC ort": s.mean(), "std": s.std(), "min": s.min(), "max": s.max()}
                           for ad, s in skorlar.items()}).T.round(3)
     tablo.to_csv(REP / "cv_karsilastirma.csv")
-    print("\n[2] 5 katlı CV (train+val)\n", tablo.to_string())
+    print(f"\n[2] {CV_KAT} katlı CV (train+val)\n", tablo.to_string())
     return tablo
 
 
@@ -118,11 +118,9 @@ def cv_ve_ilerleme(X_dev, y_dev, final_pipe):
 # 3) Parametre etkisi
 # ---------------------------------------------------------------------------
 def parametre_etkisi(X_dev, y_dev):
-    grid = {"model__learning_rate": [0.03, 0.05, 0.1, 0.2], "model__max_iter": [100, 200, 400],
-            "model__max_leaf_nodes": [15, 31, 63], "model__min_samples_leaf": [10, 20, 40],
-            "model__l2_regularization": [0.0, 0.1, 1.0]}
+    grid = ARAMA_UZAYI["HistGB"]   # train.py'deki arama uzayının aynısı
     base = make(HistGradientBoostingClassifier(class_weight="balanced", random_state=SEED))
-    rs = RandomizedSearchCV(base, grid, n_iter=20, scoring="average_precision", cv=cv,
+    rs = RandomizedSearchCV(base, grid, n_iter=ARAMA_DENEME, scoring="average_precision", cv=cv,
                             random_state=SEED, n_jobs=-1).fit(X_dev, y_dev)
     r = pd.DataFrame(rs.cv_results_)
     kol = {f"param_model__{k}": k for k in ["learning_rate", "max_iter", "max_leaf_nodes", "min_samples_leaf",

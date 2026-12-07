@@ -3,6 +3,7 @@ Makine Arızası Erken Uyarı — Streamlit demosu
 Çalıştırma:  streamlit run app.py
 Model yeniden eğitilmez: src/infer.py, artifacts/model.joblib ve artifacts/threshold.json dosyalarını kullanır.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -14,6 +15,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from infer import load_threshold, predict_risk  # noqa: E402
 
 ESIK = load_threshold()
+try:
+    _oran = json.loads((ROOT / "artifacts" / "threshold.json").read_text()).get("maliyet_orani", "10:1")
+except (OSError, ValueError):
+    _oran = "10:1"
 
 # Eğitim verisindeki gerçek aralıklar (dışına çıkınca uyarı veririz)
 ARALIK = {
@@ -85,8 +90,8 @@ st.set_page_config(page_title="Makine Arızası Erken Uyarı", layout="wide")
 st.title("Makine Arızası Erken Uyarı")
 st.write(
     f"Sensör değerlerini girin; model 0–1 arası bir arıza riski verir. "
-    f"Risk **{ESIK:.2f}** eşiğinin üstündeyse alarm verilir. Eşik, kaçırılan bir arızanın yanlış alarmdan "
-    f"10 kat pahalı olduğu varsayımıyla toplam maliyeti en aza indirecek şekilde seçildi."
+    f"Risk **{ESIK:.2f}** eşiğinin üstündeyse alarm verilir. Eşik, kaçırılan arıza : yanlış alarm maliyet "
+    f"oranı **{_oran}** varsayımıyla toplam maliyeti en aza indirecek şekilde seçildi."
 )
 st.caption("Veri: UCI AI4I 2020 Predictive Maintenance — **sentetik** (bilgisayarla üretilmiş) bir veri setidir.")
 

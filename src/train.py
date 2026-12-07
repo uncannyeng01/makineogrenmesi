@@ -7,7 +7,7 @@ train.py  —  Erdem'in erdem_model.ipynb defterinin bilgisayarda çalışan hal
   artifacts/cv_sonuclari.csv       5 parçalı çapraz doğrulama (PR-AUC)
   artifacts/predictions.csv        row_id, split, model, y_true, y_proba
   artifacts/model.joblib           final model (demo bunu kullanır)
-  artifacts/(test sonucu evaluate.py içinde, eşik seçildikten sonra BİR KEZ hesaplanır)
+  (test sonucu evaluate.py içinde, eşik seçildikten sonra BİR KEZ hesaplanır)
 
 Not (defterden farkı): Final model train+val ile eğitildiği için validation'ı "ezberlemiş" olur.
 Eşik seçimi bu yüzden validation'da, YALNIZCA train ile eğitilmiş aynı ayarlı modelin
@@ -30,7 +30,20 @@ from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold, cross_v
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-SEED = 42
+# ============================ DEĞİŞTİRİLEBİLİR AYARLAR ============================
+SEED = 42            # rastgelelik tohumu (bölme, CV, modeller)
+TEST_ORANI = 0.20    # verinin test kümesine ayrılan oranı
+VAL_ORANI = 0.20     # verinin doğrulama kümesine ayrılan oranı (geri kalanı eğitim)
+CV_KAT = 5           # çapraz doğrulama kat sayısı (ör. 10 yapılırsa 10-fold)
+ARAMA_DENEME = 20    # RandomizedSearchCV deneme sayısı
+ARAMA_UZAYI = {      # parametre arama uzayı
+    "HistGB": {"model__learning_rate": [0.03, 0.05, 0.1, 0.2], "model__max_iter": [100, 200, 400],
+               "model__max_leaf_nodes": [15, 31, 63], "model__min_samples_leaf": [10, 20, 40],
+               "model__l2_regularization": [0.0, 0.1, 1.0]},
+    "RandomForest": {"model__n_estimators": [200, 400], "model__max_depth": [None, 10, 20],
+                     "model__min_samples_leaf": [1, 2, 4], "model__max_features": ["sqrt", 0.5, None]},
+}
+# ==================================================================================
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "ai4i2020.csv"
 ART = ROOT / "artifacts"
@@ -61,12 +74,13 @@ def make(model):
 
 
 def split_data():
-    """%60 train / %20 val / %20 test, stratified, seed 42 (defterle birebir aynı bölme)."""
+    """Varsayılan %60 train / %20 val / %20 test, stratified, seed 42 (defterle birebir aynı bölme)."""
     df = pd.read_csv(DATA)
     assert not set(LEAK + IDS) & set(FEATURES), "Sızıntı sütunu girdide!"
     X, y = df[FEATURES], df[TARGET]
-    X_tmp, X_test, y_tmp, y_test = train_test_split(X, y, test_size=0.20, stratify=y, random_state=SEED)
-    X_train, X_val, y_train, y_val = train_test_split(X_tmp, y_tmp, test_size=0.25, stratify=y_tmp, random_state=SEED)
+    X_tmp, X_test, y_tmp, y_test = train_test_split(X, y, test_size=TEST_ORANI, stratify=y, random_state=SEED)
+    X_train, X_val, y_train, y_val = train_test_split(X_tmp, y_tmp, test_size=VAL_ORANI / (1 - TEST_ORANI), stratify=y_tmp,
+                                                      random_state=SEED)
     return X_train, X_val, X_test, y_train, y_val, y_test
 
 
@@ -90,9 +104,9 @@ def main():
     val_table.to_csv(ART / "val_karsilastirma.csv")
     print("\n[1] Validation karşılaştırması (eşik 0.5)\n", val_table)
 
-    # 2) 5 parçalı çapraz doğrulama (yalnız train+val)
+    # 2) CV_KAT parçalı çapraz doğrulama (yalnız train+val)
     X_dev, y_dev = pd.concat([X_train, X_val]), pd.concat([y_train, y_val])
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+    cv = StratifiedKFold(n_splits=CV_KAT, shuffle=True, random_state=SEED)
     cv_rows = []
     for name in ["LogReg", "RandomForest", "HistGB"]:
         s = cross_val_score(models[name], X_dev, y_dev, cv=cv, scoring="average_precision", n_jobs=-1)
@@ -102,16 +116,9 @@ def main():
     print("\n[2] Çapraz doğrulama\n", cv_table)
 
     # 3) Parametre ayarı (RandomizedSearchCV, yalnız train+val; test'e bakılmaz)
-    spaces = {
-        "HistGB": {"model__learning_rate": [0.03, 0.05, 0.1, 0.2], "model__max_iter": [100, 200, 400],
-                   "model__max_leaf_nodes": [15, 31, 63], "model__min_samples_leaf": [10, 20, 40],
-                   "model__l2_regularization": [0.0, 0.1, 1.0]},
-        "RandomForest": {"model__n_estimators": [200, 400], "model__max_depth": [None, 10, 20],
-                         "model__min_samples_leaf": [1, 2, 4], "model__max_features": ["sqrt", 0.5, None]},
-    }
     best = {}
-    for name, grid in spaces.items():
-        rs = RandomizedSearchCV(models[name], grid, n_iter=20, scoring="average_precision",
+    for name, grid in ARAMA_UZAYI.items():
+        rs = RandomizedSearchCV(models[name], grid, n_iter=ARAMA_DENEME, scoring="average_precision",
                                 cv=cv, random_state=SEED, n_jobs=-1)
         rs.fit(X_dev, y_dev)
         best[name] = rs
